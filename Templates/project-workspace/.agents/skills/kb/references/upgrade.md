@@ -27,10 +27,16 @@ template up to date without overwriting project edits.
    finishes with the new code in the same command. A tool older than
    0.4.0 cannot do that: if it reports "workspace format N unchanged"
    after replacing `tools/kb` files, run the same command once more.
-4. Merge every `<file>.new` into its file by hand, keeping the project's
-   edits, then delete the `.new` file. Until then a check issue reminds
-   you.
-5. On Codex, ask the user to trust the project hooks with `/hooks`.
+4. Merge every `<file>.new` into its file yourself, keeping the
+   project's edits and adding what the shipped version brings, then
+   delete the `.new` file. Ask the user only when both versions change
+   the same lines in ways that cannot both stand.
+5. Run `kb fix --safe` and `kb check`. If checks 18-23 report issues or
+   `kb budget` shows anything over budget, run the repair in
+   `budget.md` now, all of its steps. Then report the version change,
+   merged files, start path sizes before and after, issues left, and
+   the undo commands.
+6. On Codex, ask the user to trust the project hooks with `/hooks`.
 
 To return to the state before the last upgrade, run
 `kb upgrade --rollback`. It refuses when project data changed since the

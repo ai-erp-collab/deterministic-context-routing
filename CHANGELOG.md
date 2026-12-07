@@ -7,6 +7,15 @@ Versioning uses a draft `0.x` scheme until the methodology stabilizes;
 backward-incompatible section renumbering or structural changes may still
 occur before `1.0.0`.
 
+## [0.7.4-draft] - 2026-12-07
+
+### Changed
+
+- `Templates/project-workspace/`: the `kb` skill's upgrade steps have the
+  agent finish the job itself: merge the `.new` files, run `kb fix --safe`
+  and `kb check`, repair the always-read budget when it is exceeded, and
+  report what changed and how to undo it. Same change as plugin 0.4.1.
+
 ## [0.7.3-draft] - 2026-12-07
 
 ### Added

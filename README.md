@@ -1,7 +1,7 @@
 # Deterministic Context Routing™
 
 ![License: BSL 1.1](https://img.shields.io/badge/license-BSL%201.1-blue)
-![Status: v0.7.3-draft](https://img.shields.io/badge/status-v0.7.3--draft-orange)
+![Status: v0.7.4-draft](https://img.shields.io/badge/status-v0.7.4--draft-orange)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 🇬🇧 English (this page) | [🇺🇦 Українська](uk/README.md)
