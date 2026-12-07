@@ -1,13 +1,14 @@
 ---
 name: kb
-description: Use when a KB hook message or check issue needs resolving, a source file is too large for one read, evidence or a table export arrives, the user asks whether the knowledge base already has a page or term for something, a stable technique may become a recipe, or the workspace needs an upgrade. Runs the integrity tool.
+description: Use when a KB hook message or check issue needs resolving, a source file is too big for one read, evidence or a table export arrives, the user asks whether the knowledge base has a page or term, a technique may become a recipe, an always-read file is over budget, or the workspace needs an upgrade. Runs the integrity tool.
 ---
 
 # KB
 
 The workspace ships a deterministic integrity tool in `tools/kb/`. It
 checks links, indexes, evidence tracking, required page sections,
-duplicates, recipes, and encoding; it applies fixes that have exactly
+duplicates, recipes, encoding, and the size and line grammar of the
+files read at every start; it applies fixes that have exactly
 one correct answer and hands everything else to you as numbered issues.
 Use this skill to act on what it reports and to do knowledge-base work
 through it instead of by hand.
@@ -39,6 +40,7 @@ layout; 4 means an upgrade has open questions.
 | A platform technique has stabilized and may be reused | `references/recipes.md` |
 | A hook message, a check result, or `docs/checks/OPEN.md` lists issues | `references/issues.md` |
 | The session-start line says the workspace version is old | `references/upgrade.md` |
+| An always-read file or start path is over budget, or checks 18-23 report it | `references/budget.md` |
 
 Read only the reference you need.
 
@@ -56,10 +58,12 @@ Read only the reference you need.
 
 ## What the hooks do
 
-After you edit a knowledge-base page or evidence file, the post-write
-hook applies safe fixes and reports remaining issues for that file. At
-the end of a turn, the stop hook blocks once if your changes introduced
-a blocking issue. At session start, one line reports open issues or an
-old workspace version. When nothing is wrong, the hooks print nothing.
+After you edit a knowledge-base page, evidence file, or always-read
+file (`AGENTS.md`, `known_issues.md`, session logs, rule files, workspace
+skills), the post-write hook applies safe fixes, reports remaining issues
+for that file, and says when an over-budget file grew. At the end of a
+turn, the stop hook blocks once if your changes introduced a blocking
+issue or grew an over-budget file. At session start, one line reports
+open issues, an over-budget start path, or an old workspace version. When nothing is wrong, the hooks print nothing.
 Without hooks, run `kb check --changed <files>` yourself before closing
 a session.

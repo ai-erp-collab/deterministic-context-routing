@@ -7,6 +7,29 @@ Versioning uses a draft `0.x` scheme until the methodology stabilizes;
 backward-incompatible section renumbering or structural changes may still
 occur before `1.0.0`.
 
+## [0.7.3-draft] - 2026-12-07
+
+### Added
+
+- `Templates/project-workspace/`: start-cost control for the files every
+  session reads first (workspace format 3). `kb check` gains checks 18-23
+  (token budgets per file and per module start path, a line grammar per
+  file type, repeated or outdated rules, module detail in root files);
+  `kb budget plan` / `apply` moves overflow lines word for word to their
+  homes (`knowledge-base/shared/known-issues/`, a module `known-issues.md`)
+  and rolls back if any identifier goes missing. Migration 003 adds the
+  budget defaults and the empty overflow homes. Sections 12 and 13 (and
+  their `uk/` mirrors) describe the contract.
+
+### Fixed
+
+- `kb check` no longer deletes a line written after the health bullet in
+  `known_issues.md`.
+- `kb upgrade` run by the workspace's own tool finishes in one command
+  when it replaces the tool code.
+
+Same changes as plugin 0.4.0.
+
 ## [0.7.2-draft] - 2026-11-09
 
 ### Changed

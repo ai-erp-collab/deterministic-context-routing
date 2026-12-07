@@ -121,7 +121,9 @@ def _page_entry(ws, rel: str, mtime: int) -> dict:
     text = read_page(ws, rel) or ""
     stem = rel.rsplit("/", 1)[-1][:-3]
     names: List[str] = []
-    if stem.casefold() not in NO_STEM:
+    # every module has a known-issues.md and known-issues/<topic>.md: their file names name no single page
+    in_known_issues = stem.casefold() == "known-issues" or "/known-issues/" in "/" + rel
+    if stem.casefold() not in NO_STEM and not in_known_issues:
         names.append(stem)
     t = title(text)
     if t and not _placeholder(t):

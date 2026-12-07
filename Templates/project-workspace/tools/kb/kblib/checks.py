@@ -164,7 +164,7 @@ def check_confidence(ws, scope: Scope) -> List[Issue]:
     out = []
     for rel in iter_files(ws, "knowledge-base/modules"):
         parts = rel.split("/")
-        if len(parts) < 4 or parts[-1] in ("INDEX.md", "inventory.md") or not scope.includes(rel):
+        if len(parts) < 4 or parts[-1] in ("INDEX.md", "inventory.md", "known-issues.md") or not scope.includes(rel):
             continue
         text = read_page(ws, rel)
         if text is None or field(text, "confidence") is not None:

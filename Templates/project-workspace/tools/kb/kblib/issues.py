@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Set
 
+from .alwaysread import in_health_body
 from .journal import read_text_file, write_text_preserving
 from .workspace import CHECKS_GITIGNORE, ensure_dir
 
@@ -181,7 +182,8 @@ def update_pointer(ws, rows: List[dict]) -> None:
             break
     if start is not None:
         end = start + 1
-        while end < len(lines) and not lines[end].startswith("## "):
+        # the section is its heading, the bullet and its indented lines; text after it is not ours
+        while end < len(lines) and not lines[end].startswith("#") and in_health_body(lines[end]):
             end += 1
         before, after = lines[:start], lines[end:]
     else:

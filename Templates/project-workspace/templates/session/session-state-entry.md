@@ -1,5 +1,4 @@
 ## YYYY-MM-DD - <Task summary>
-- Last active module: `<module>`.
 - Goal/status: <what changed and current state>.
 - Files changed: <compact list>.
 - Important facts: <durable facts discovered>.

@@ -16,7 +16,9 @@ stop at the end of a turn, or the queue in `docs/checks/OPEN.md`.
    (`no automatic fix`) and exits 1. For those and the rest, fix the page
    or evidence yourself, or ask the user when the answer is a judgment
    call (which page is right, what a term means).
-5. Run `kb check` again; fixed issues move to the report's resolved list.
+5. Run the full `kb check` again, without `--changed`: only a full check
+   rewrites `docs/checks/OPEN.md`; fixed issues move to the report's
+   resolved list.
 
 Every automatic edit is journaled under `.kb/journal/`; the command
 prints `run_id: <id>`. `kb undo <id>` reverts one run if the files have

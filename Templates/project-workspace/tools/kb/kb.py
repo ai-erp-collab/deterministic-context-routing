@@ -7,6 +7,7 @@ import datetime
 import io
 import json
 import os
+import subprocess
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -30,6 +31,10 @@ from kblib import recipe, symbols  # noqa: E402  (recipe registers check 12)
 from kblib import tables  # noqa: E402
 from kblib import hooks  # noqa: E402
 from kblib import upgrade  # noqa: E402  (registers check 16)
+from kblib import budget  # noqa: E402,F401  (registers checks 18-19)
+from kblib import rules  # noqa: E402,F401  (registers checks 20, 22, 23)
+from kblib import sessionlog  # noqa: E402,F401  (registers check 21)
+from kblib import budgetplan  # noqa: E402
 from kblib.journal import Journal  # noqa: E402
 from kblib.workspace import KbError, NoWorkspace, Workspace  # noqa: E402
 
@@ -724,7 +729,7 @@ def _upgrade_run(ws: Workspace, args) -> int:
     answers = _upgrade_answers(ws, args)
     src = Path(args.src).resolve() if args.src else upgrade.default_source()
     plan = upgrade.plan_upgrade(ws, src, answers)
-    if plan.empty:
+    if plan.empty and not (args.yes and upgrade.pending_upgrade(ws)):
         print("kb upgrade: workspace is up to date (version %d)" % plan.version)
         return 0
     if args.dry_run or not args.yes:
@@ -738,10 +743,81 @@ def _upgrade_run(ws: Workspace, args) -> int:
         return 4
     for line in upgrade.format_plan(plan, applying=True):
         print(line)
-    return upgrade.apply_upgrade(ws, plan, answers, print)
+    return upgrade.apply_upgrade(ws, plan, answers, print, lambda: _upgrade_handoff(ws, src, args))
+
+
+def _upgrade_handoff(ws: Workspace, src: Path, args) -> int:
+    """Run the rest of the upgrade in a new process with the tool code the files step just wrote."""
+    argv = [sys.executable, "-B", str(ws.root / "tools" / "kb" / "kb.py"), "--root", str(ws.root),
+            "upgrade", "--from", str(src), "--yes"]
+    for item in args.set_evidence:
+        argv += ["--set-evidence", item]
+    if args.set_shared_evidence:
+        argv += ["--set-shared-evidence", args.set_shared_evidence]
+    sys.stdout.flush()
+    env = dict(os.environ)
+    env[upgrade.HANDOFF_ENV] = "1"
+    return subprocess.call(argv, env=env)
 
 
 COMMANDS["upgrade"] = (_upgrade_add, _upgrade_run)
+
+
+# --- budget -------------------------------------------------------------------
+
+def _budget_add(p: argparse.ArgumentParser) -> None:
+    p.add_argument("action", nargs="?", default="report", choices=["report", "plan", "apply"],
+                   help="report sizes (default), write .kb/budget-plan.json, or apply it")
+    p.add_argument("--module", help="plan: only this module's files")
+
+
+def _budget_run(ws: Workspace, args) -> int:
+    if args.action == "report":
+        for line in budgetplan.report(ws):
+            print(line)
+        return 0
+    if args.action == "plan":
+        plan = budgetplan.make_plan(ws, args.module)
+        items = plan["items"]
+        if not items:
+            print("kb budget plan: nothing to repair")
+            return 0
+        path = budgetplan.write_plan(ws, plan)
+        open_n = sum(1 for i in items if i["decide"])
+        print("kb budget plan: %d item%s (%d need a decision), written to %s"
+              % (len(items), "" if len(items) == 1 else "s", open_n, path))
+        for i in items:
+            print("#%d %s:%s %s %s%s%s" % (i["id"], i["file"], i["lines"], i["kind"], i["action"],
+                                          " -> " + i["target"] if i["action"] == "move" else "",
+                                          " [decide]" if i["decide"] else ""))
+        return 1
+    plan = budgetplan.load_plan(ws)
+    if plan is None:
+        print("kb budget apply: no plan; run kb budget plan first")
+        return 2
+    result = budgetplan.apply_plan(ws, plan, Journal(ws))
+    if result.refused:
+        print("kb budget apply: refused: %s" % result.refused)
+        return 2
+    if result.undone:
+        print("kb budget apply: verification failed, run %s undone; missing:" % result.run_id)
+        for m in result.missing:
+            print("- %s" % m)
+        return 1
+    if not result.run_id:
+        print("kb budget apply: nothing to apply")
+        return 0
+    print("kb budget apply: %d moved, %d removed, run_id: %s (undo with kb undo %s)"
+          % (result.moved, result.removed, result.run_id, result.run_id))
+    touched = {rec["file"] for rec in Journal(ws).entries(result.run_id)}
+    issues = checks.run_checks(Workspace.load(ws.root), checks.Scope(touched or None), {18, 19, 20, 21, 22, 23})
+    print(summary_line("check", issues))
+    for i in issues:
+        print("[%s] %s: %s" % (i.severity, i.file, i.symptom))
+    return 0
+
+
+COMMANDS["budget"] = (_budget_add, _budget_run)
 
 
 # --- dispatch ---------------------------------------------------------------

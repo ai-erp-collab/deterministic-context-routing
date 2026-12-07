@@ -1,0 +1,10 @@
+[
+ {
+  "match": "to `known_issues.md` with symptom, cause, and required handling",
+  "replace": "Add a recurring workspace problem to `@/known_issues.md` as one line `- [slug](full entry): required handling`; the full entry goes to `@/knowledge-base/shared/known-issues/`, a module problem to the module `known-issues.md`."
+ },
+ {
+  "match": "Update root `session_state.md` only as a compact module activity index",
+  "replace": "After a task in one module, the root `@/session_state.md` entry is only its heading and `Last active module`; the details go to the module `session_state.md`."
+ }
+]

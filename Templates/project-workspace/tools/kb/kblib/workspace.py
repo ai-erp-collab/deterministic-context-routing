@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-CURRENT_VERSION = 2
+CURRENT_VERSION = 3
 
 DEFAULT_CONFIG = {
     "workspace_version": CURRENT_VERSION,
@@ -21,6 +21,26 @@ DEFAULT_CONFIG = {
     "link_ignore": [],
     "tiers": {},
     "migrations_applied": [],
+    "always_read": {
+        "files": {
+            "AGENTS.md": 2000,
+            "known_issues.md": 1500,
+            "modules.md": 2000,
+            "session_state.md#latest": 300,
+            "<module>/AGENTS.md": 1000,
+            "<module>/session_state.md#latest": 700,
+            "knowledge-base/modules/<module>/INDEX.md": 1300,
+            "knowledge-base/modules/<module>/known-issues.md": 1500,
+        },
+        "rule_files": ["CLAUDE.md", "GEMINI.md"],
+        "skill_roots": [".agents/skills"],
+        "start_total": 8000,
+        "max_line": 300,
+        "history_patterns": [],
+        "similar_threshold": 0.6,
+        "hoist_threshold": 3,
+        "condition_words": ["when", "if", "before changing", "before editing", "only"],
+    },
 }
 
 

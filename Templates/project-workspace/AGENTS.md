@@ -11,15 +11,18 @@
 - Keep module-specific durable knowledge in `knowledge-base/modules/<module>`.
 - Keep reusable platform or cross-module knowledge in `knowledge-base/shared`.
 - Keep raw source artifacts separate from curated knowledge.
+- Work on one task or knowledge page at a time.
 - Work in one active module. Reach into another module only when the user asks about it (read only) or commands a change there; then follow the `cross-module-owner-api` skill (`.agents/skills/cross-module-owner-api/SKILL.md`).
 - Never copy another module's rule into the active module; call its owner API. Every write into another module leaves a mark in that module (contract page change history and a cross-module `session_state.md` entry).
 - Update the active module `session_state.md` after every non-conversational task.
-- Update root `session_state.md` only as a compact module activity index.
+- After a task in one module, the root `session_state.md` entry is only its heading and `Last active module`; the details go to the module `session_state.md`.
 - When full automated testing is impossible, document static checks and remaining runtime assumptions.
 - Keep `session_state.md` even when Git exists; Git records file history, while session state records task intent, evidence, assumptions, verification, and next action.
 <!-- kb:begin -->
 - Read source files larger than 50 KB through `python tools/kb/kb.py outline <file>`, not directly.
 - Before closing a session, run `python tools/kb/kb.py check --changed <files you changed>` and resolve what it lists with the `kb` skill (`.agents/skills/kb/SKILL.md`).
+- Write a recurring problem as one line `- [slug](full entry): required handling` in `known_issues.md` (module problems: the module `known-issues.md`); the full entry goes to `knowledge-base/shared/known-issues/` or the module `known-issues/` folder.
+- A module `INDEX.md` holds only page lines `- [title](page): question it answers; ids: ...` or ``- `page`: question``; rules and prose go to topic pages.
 <!-- kb:end -->
 
 ## Project-Specific Rules
@@ -34,4 +37,4 @@
 
 ## Bootstrap Note
 
-- Root `idea.md` is a one-time starting input. Use it when the user asks you to bootstrap the project from an idea, then move durable meaning into `modules.md`, module concepts, wiki pages, plans, and session state.
+- Root `idea.md` and each module `idea.md` are one-time starting inputs. Use one when the user asks you to bootstrap the project or a module from an idea, then move durable meaning into `modules.md`, module concepts, wiki pages, plans, and session state.

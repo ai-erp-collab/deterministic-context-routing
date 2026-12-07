@@ -38,7 +38,7 @@ Use this as the minimal shape, then adapt paths to the project:
 workspace/
   AGENTS.md
   idea.md        # bootstrap input, not recurring memory
-  known_issues.md
+  known_issues.md  # one line per recurring problem, linking its full entry
   modules.md
   session_state.md
   docs/
@@ -52,8 +52,11 @@ workspace/
       recipes/     # promoted platform techniques (created on first use)
       patterns/
         INDEX.md   # ready-solutions index (created on first use)
+      known-issues/  # full entries behind the lines of known_issues.md
     modules/
       <module>/
+        INDEX.md        # page lines only
+        known-issues.md # one line per recurring module problem
   source-artifacts/
     registry.json  # evidence registry: the source of truth (written by the tool)
     INDEX.md       # generated from registry.json for agents to read
@@ -118,20 +121,23 @@ Root `AGENTS.md` should define universal behavior first:
 - Keep reusable platform or cross-module knowledge in shared knowledge.
 - Keep raw source artifacts separate from curated knowledge.
 - Keep links openable by path, relative to the page that contains them.
+- Work on one task or knowledge page at a time.
 - Work in one active module. Reach into another module only when the user asks about it (read only) or commands a change there; then follow the `cross-module-owner-api` skill.
 - Never copy another module's rule into the active module; call its owner API. Every write into another module leaves a mark in that module.
 - Update the active module `session_state.md` after every non-conversational task.
-- Update root `session_state.md` only as a compact module activity index.
+- After a task in one module, the root `session_state.md` entry is only its heading and `Last active module`; the details go to the module `session_state.md`.
 - When full automated testing is impossible, document static checks and remaining runtime assumptions.
 - Keep `session_state.md` even when Git exists; Git records file history, while session state records task intent, evidence, assumptions, verification, and next action.
 ```
 
-The integrity layer adds two more lines, kept inside a managed block that its upgrade command maintains (text outside the block is never touched):
+The integrity layer adds four more lines, kept inside a managed block that its upgrade command maintains (text outside the block is never touched):
 
 ```markdown
 <!-- kb:begin -->
 - Read source files larger than 50 KB through `python tools/kb/kb.py outline <file>`, not directly.
 - Before closing a session, run `python tools/kb/kb.py check --changed <files you changed>` and resolve what it lists with the `kb` skill (`.agents/skills/kb/SKILL.md`).
+- Write a recurring problem as one line `- [slug](full entry): required handling` in `known_issues.md` (module problems: the module `known-issues.md`); the full entry goes to `knowledge-base/shared/known-issues/` or the module `known-issues/` folder.
+- A module `INDEX.md` holds only page lines `- [title](page): question it answers; ids: ...` or ``- `page`: question``; rules and prose go to topic pages.
 <!-- kb:end -->
 ```
 
@@ -141,7 +147,9 @@ The two cross-module lines stay short on purpose: they are read at every session
 
 The root `idea.md` is not part of the recurring reading path. Use it as a one-time bootstrap input: a user can say, "Here is the project idea; read it, ask questions if anything is unclear, and create the needed starter artifacts." After bootstrap, the durable meaning should live in `modules.md`, module instructions, module concept pages, plans, and session notes.
 
-The root `session_state.md` should stay compact. Its job is to say which module was active most recently and to index recent module-level work, not to preserve every detail. A good entry names the module, the durable pages or artifacts touched, the verification performed, and the next useful action. Durable facts should move into module or shared knowledge, with `session_state.md` linking to them.
+The root `session_state.md` should stay compact. Its job is to say which module was active most recently, not to preserve every detail. After a task in one module the entry is only its heading (`## <date> - <Module>: <summary>`) and the `Last active module` line: the module `session_state.md` already holds the details, and a second, paraphrased copy in the root log is paid for on every start. Only work across modules or on the workspace itself gets more lines: the durable pages or artifacts touched, the verification performed, and the next useful action. Durable facts should move into module or shared knowledge, with `session_state.md` linking to them.
+
+The files every task reads at start (root and module `AGENTS.md`, `known_issues.md`, `modules.md`, the latest session entries, the module `INDEX.md` and `known-issues.md`) have a token budget and a line grammar that the integrity tool checks; section 13 describes the contract and its repair.
 
 Then add project-specific rules in the same file, clearly marked:
 
@@ -168,15 +176,13 @@ Each module should have a smaller `AGENTS.md`:
 # <Module> Module Rules
 
 - Read `../AGENTS.md` first.
-- Read `../known_issues.md` before non-trivial work.
-- Read `../modules.md` to resolve module paths.
+- Read `<module-wiki-root>/known-issues.md` before non-trivial work.
 - Module: <Module>.
 - Module wiki lives in `<module-wiki-root>/`.
 - Supporting docs, specs, and plans live in `<module>/docs/`.
-- Work on one task or section at a time.
-- Update `session_state.md` after every non-conversational module task.
-- Preserve project encoding and verification rules.
 ```
+
+The module file does not repeat root rules (reading `known_issues.md` and `modules.md`, updating session state, encoding): root `AGENTS.md` is always read first, so a copy adds tokens on every start and drifts from the original. The integrity check reports such copies and removes exact ones.
 
 Then add module-specific rules:
 
@@ -225,7 +231,7 @@ At minimum, create templates for:
 - glossary term card;
 - design doc;
 - implementation plan;
-- session-state entry;
+- session-state entry: a module entry template and a root entry template (heading and `Last active module`);
 - cross-module session-state entry, left in an owner module when another module changes it.
 
 Wiki and contract templates should separate page status from claim confidence. `status` says whether the page is complete enough for use. `confidence` says how a specific fact is supported: `confirmed`, `inferred`, `runtime-unverified`, or `blocked-by-access`. `confirmed` may carry its evidence layer, `schema-confirmed` or `runtime-confirmed`; a table page generated from an export starts as `schema-confirmed`, and the template's `confidence:` line lists all six values so an agent never "corrects" a valid label.
@@ -356,6 +362,7 @@ That split is the pattern to copy: keep the routing structure universal, and lab
 - Copying the starter workspace without replacing placeholders and project-specific examples.
 - Treating assembled output as the editable source.
 - Letting `session_state.md` become a hidden wiki instead of a restart note and activity index.
+- Letting always-read files grow until every start is expensive: a full incident write-up in `known_issues.md`, rules in a module `INDEX.md`, root rules copied into module files. The remedy is deterministic: the budget and grammar checks, and the `kb budget plan` / `kb budget apply` repair from section 13.
 - Treating Git history, build logs, or test output as a replacement for session state.
 - Failing to enable stronger verification when Git, compiler/build, tests, or runtime access are available.
 - Skipping the module-inventory phase when delegating assembly to an agent, or letting an agent move straight from raw intake to selective curation — this reliably under-captures the material a module's pages need to support real task work.

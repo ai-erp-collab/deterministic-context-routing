@@ -23,7 +23,10 @@ template up to date without overwriting project edits.
 3. When the user approves, run the same command with the answers and
    `--yes`. The upgrade snapshots the workspace into `.kb/backups/`
    first, records each step, and continues where it stopped if it is
-   interrupted.
+   interrupted. When it replaces the workspace's own `tools/kb` code, it
+   finishes with the new code in the same command. A tool older than
+   0.4.0 cannot do that: if it reports "workspace format N unchanged"
+   after replacing `tools/kb` files, run the same command once more.
 4. Merge every `<file>.new` into its file by hand, keeping the project's
    edits, then delete the `.new` file. Until then a check issue reminds
    you.

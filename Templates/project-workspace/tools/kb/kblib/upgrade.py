@@ -401,7 +401,31 @@ def _restore_kb(ws, snapshot_rel: str) -> int:
 
 # --- apply ------------------------------------------------------------------------------
 
-def apply_upgrade(ws, plan: UpgradePlan, answers: dict, emit: Callable[[str], None]) -> int:
+HANDOFF_ENV = "KB_UPGRADE_HANDOFF"
+
+
+def pending_upgrade(ws) -> Optional[str]:
+    """Id of an upgrade that started and did not finish, or None."""
+    return _resume_state(ws)[0]
+
+
+def replaces_running_code(ws, plan: UpgradePlan) -> bool:
+    """True when this process runs the workspace's own tools/kb and the files step changes it:
+    the rest of the upgrade must then run with the new code, which may know newer migrations."""
+    running = Path(__file__).resolve().parents[1]
+    try:
+        own = (ws.root / "tools" / "kb").resolve()
+    except OSError:
+        return False
+    if running != own or os.environ.get(HANDOFF_ENV):
+        return False
+    return any(rel.startswith("tools/kb/") for rel in plan.add + plan.replace)
+
+
+def apply_upgrade(ws, plan: UpgradePlan, answers: dict, emit: Callable[[str], None],
+                  handoff: Optional[Callable[[], int]] = None) -> int:
+    """Apply the plan. `handoff` re-runs the upgrade with the new tool code; it is called right
+    after the files step when that step replaced the code of this very process."""
     upgrade_id, done = _resume_state(ws)
     if upgrade_id is None:
         upgrade_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + os.urandom(2).hex()
@@ -468,7 +492,11 @@ def apply_upgrade(ws, plan: UpgradePlan, answers: dict, emit: Callable[[str], No
         return rid
 
     try:
+        files_pending = "files" not in done
         step("files", do_files)
+        if handoff is not None and files_pending and replaces_running_code(ws, plan):
+            emit("tool code replaced: continuing with the new tool code")
+            return handoff()
         step("managed-blocks", do_blocks)
         step("hooks-json", do_hooks)
         for m in all_migrations():

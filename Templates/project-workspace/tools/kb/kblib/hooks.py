@@ -8,9 +8,9 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Iterable, List
+from typing import Dict, Iterable, List, Optional
 
-from . import checks, resolve
+from . import alwaysread, budget, checks, resolve
 from .issues import issue_line, load_state, summary_line
 from .journal import Journal
 from .markdown import field
@@ -96,8 +96,65 @@ def watched_roots(ws) -> List[str]:
     return roots
 
 
+def always_read_files(ws) -> Dict[str, "alwaysread.ManifestEntry"]:
+    """rel -> manifest entry over the root and every module start path."""
+    out = {e.rel: e for e in alwaysread.root_manifest(ws)}
+    for entries in alwaysread.manifest(ws).values():
+        for e in entries:
+            out.setdefault(e.rel, e)
+    return out
+
+
+def _skill_roots(ws) -> List[str]:
+    roots = (ws.config.get("always_read") or {}).get("skill_roots") or []
+    return [r.rstrip("/") + "/" for r in roots if r]
+
+
 def relevant(ws, rel: str) -> bool:
-    return rel == "modules.md" or rel.startswith(tuple(watched_roots(ws)))
+    if rel == "modules.md" or rel.startswith(tuple(watched_roots(ws))):
+        return True
+    if rel == "session_state.md" or rel.endswith("/session_state.md"):
+        return True
+    if rel.startswith(tuple(_skill_roots(ws))):
+        return True
+    if alwaysread.kind_of(ws, rel) is not None:
+        return True
+    return rel in always_read_files(ws)
+
+
+def _sizes(ws, entries) -> Dict[str, int]:
+    return {e.rel: budget.file_tokens(ws, e) for e in entries}
+
+
+def _record_start_sizes(ws, rels: Iterable[str]) -> None:
+    """Baseline size of an always-read file: set once, before or at its first edit."""
+    files = always_read_files(ws)
+    state = ws.read_state()
+    sizes = dict(state.get("start_sizes", {}))
+    added = False
+    for rel in rels:
+        if rel in files and rel not in sizes:
+            sizes[rel] = budget.file_tokens(ws, files[rel])
+            added = True
+    if added:
+        state["start_sizes"] = sizes
+        ws.write_state(state)
+
+
+def grown_over_budget(ws, rels: Optional[Iterable[str]] = None) -> List[str]:
+    """'<rel> grew by N tokens this session and is over budget (size / budget)' per such file."""
+    files = always_read_files(ws)
+    start = ws.read_state().get("start_sizes", {})
+    out = []
+    for rel in sorted(start if rels is None else rels):
+        e = files.get(rel)
+        if e is None or e.budget <= 0 or rel not in start:
+            continue
+        now = budget.file_tokens(ws, e)
+        if now > e.budget and now > int(start[rel]):
+            out.append("%s grew by %d tokens this session and is over budget (%d / %d)"
+                       % (rel, now - int(start[rel]), now, e.budget))
+    return out
 
 
 def _remember(ws, rels: Iterable[str]) -> None:
@@ -131,6 +188,7 @@ def post_write(ws, payload: dict) -> List[str]:
     if not rels:
         return []
     _remember(ws, rels)
+    _record_start_sizes(ws, rels)
     rels += [s for s in _page_sources(ws, rels) if s not in rels]
     scope = checks.Scope(set(rels))
     journal = Journal(ws)
@@ -145,6 +203,9 @@ def post_write(ws, payload: dict) -> List[str]:
         issues = [i for i in first if i.check != 15]
     ids = open_ids(ws)
     lines = [summary_line("check", issues)] + [_with_id(i, ids) for i in issues] + [SKILL_HINT] if issues else []
+    grown = grown_over_budget(ws, rels)
+    if grown:
+        lines += grown + ["Move the overflow out (`kb budget plan`) before closing the session."]
     if journal.edits:
         n = len(journal.edits)
         lines.append("kb fix: %d edit%s applied, run_id: %s (undo with kb undo %s)"
@@ -162,11 +223,19 @@ def stop(ws, payload: dict) -> List[str]:
     known = set()
     if (ws.data_dir / "issues.json").is_file():
         known = {stable_key(r["key"]) for r in load_state(ws)["open"]}
-    introduced = [i for i in issues if i.severity == "blocking" and stable_key(i.key) not in known]
-    if introduced and payload.get("stop_hook_active") is not True:
-        reason = " ".join([summary_line("check", introduced)] + [issue_line(i) for i in introduced] + [SKILL_HINT])
+    grown = grown_over_budget(ws)
+    # budget issues block only through growth: an old overflow that did not grow waits for a planned repair
+    introduced = [i for i in issues if i.severity == "blocking" and i.check != 18 and stable_key(i.key) not in known]
+    if (introduced or grown) and payload.get("stop_hook_active") is not True:
+        reason = " ".join([summary_line("check", introduced)] + [issue_line(i) for i in introduced] + grown
+                          + ([SKILL_HINT] if introduced else [])
+                          + (["Move the overflow out with `kb budget plan` (kb skill)."] if grown else []))
         return [json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False)]
+    state = ws.read_state()
     state["session_changed"] = []
+    if state.get("start_sizes"):
+        files = always_read_files(ws)
+        state["start_sizes"] = {rel: budget.file_tokens(ws, files[rel]) for rel in state["start_sizes"] if rel in files}
     ws.write_state(state)
     return []  # minor or old issues: left to the next kb check and the session-start line
 
@@ -204,10 +273,36 @@ def session_start(ws, payload: dict) -> List[str]:
         b = sum(1 for r in rows if r.get("severity") == "blocking")
         lines.append("KB: %d open issue%s (%d blocking). See docs/checks/OPEN.md."
                      % (len(rows), "" if len(rows) == 1 else "s", b))
+    lines += _start_path_lines(ws)
     version = workspace_version(ws)
     if version < CURRENT_VERSION:
         lines.append("KB: workspace version %d < %d. Run kb upgrade --dry-run." % (version, CURRENT_VERSION))
     return lines
+
+
+def _start_path_lines(ws) -> List[str]:
+    """Start-path budget line; records the session's baseline sizes on the way."""
+    cfg = ws.config.get("always_read") or {}
+    limit = int(cfg.get("start_total") or 0)
+    per_module = alwaysread.manifest(ws)
+    files = always_read_files(ws)
+    sizes = _sizes(ws, files.values())
+    if ws.data_dir.is_dir():
+        state = ws.read_state()
+        start = dict(state.get("start_sizes", {}))
+        missing = {rel: n for rel, n in sizes.items() if rel not in start}
+        if missing:
+            start.update(missing)
+            state["start_sizes"] = start
+            ws.write_state(state)
+    if limit <= 0:
+        return []
+    totals = [sum(sizes.get(e.rel, 0) for e in entries) for entries in per_module.values()]
+    over = [t for t in totals if t > limit]
+    if not over:
+        return []
+    return ["KB: start path over budget for %d module%s (largest %d tokens). Run kb budget."
+            % (len(over), "" if len(over) == 1 else "s", max(over))]
 
 
 def render(event: str, lines: List[str]) -> str:

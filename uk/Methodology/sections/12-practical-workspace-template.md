@@ -38,7 +38,7 @@ After this section, the reader can:
 workspace/
   AGENTS.md
   idea.md        # bootstrap input, not recurring memory
-  known_issues.md
+  known_issues.md  # one line per recurring problem, linking its full entry
   modules.md
   session_state.md
   docs/
@@ -52,8 +52,11 @@ workspace/
       recipes/     # promoted platform techniques (created on first use)
       patterns/
         INDEX.md   # ready-solutions index (created on first use)
+      known-issues/  # full entries behind the lines of known_issues.md
     modules/
       <module>/
+        INDEX.md        # page lines only
+        known-issues.md # one line per recurring module problem
   source-artifacts/
     registry.json  # evidence registry: the source of truth (written by the tool)
     INDEX.md       # generated from registry.json for agents to read
@@ -118,20 +121,23 @@ Methodology/
 - Keep reusable platform or cross-module knowledge in shared knowledge.
 - Keep raw source artifacts separate from curated knowledge.
 - Keep links openable by path, relative to the page that contains them.
+- Work on one task or knowledge page at a time.
 - Work in one active module. Reach into another module only when the user asks about it (read only) or commands a change there; then follow the `cross-module-owner-api` skill.
 - Never copy another module's rule into the active module; call its owner API. Every write into another module leaves a mark in that module.
 - Update the active module `session_state.md` after every non-conversational task.
-- Update root `session_state.md` only as a compact module activity index.
+- After a task in one module, the root `session_state.md` entry is only its heading and `Last active module`; the details go to the module `session_state.md`.
 - When full automated testing is impossible, document static checks and remaining runtime assumptions.
 - Keep `session_state.md` even when Git exists; Git records file history, while session state records task intent, evidence, assumptions, verification, and next action.
 ```
 
-Шар цілісності додає ще два рядки, що лежать у керованому блоці, який підтримує його команда оновлення (текст поза блоком ніколи не чіпається):
+Шар цілісності додає ще чотири рядки, що лежать у керованому блоці, який підтримує його команда оновлення (текст поза блоком ніколи не чіпається):
 
 ```markdown
 <!-- kb:begin -->
 - Read source files larger than 50 KB through `python tools/kb/kb.py outline <file>`, not directly.
 - Before closing a session, run `python tools/kb/kb.py check --changed <files you changed>` and resolve what it lists with the `kb` skill (`.agents/skills/kb/SKILL.md`).
+- Write a recurring problem as one line `- [slug](full entry): required handling` in `known_issues.md` (module problems: the module `known-issues.md`); the full entry goes to `knowledge-base/shared/known-issues/` or the module `known-issues/` folder.
+- A module `INDEX.md` holds only page lines `- [title](page): question it answers; ids: ...` or ``- `page`: question``; rules and prose go to topic pages.
 <!-- kb:end -->
 ```
 
@@ -141,7 +147,9 @@ Methodology/
 
 Кореневий `idea.md` не є частиною регулярного шляху читання. Використовуйте його як одноразовий bootstrap-вхід: користувач може сказати: "Ось ідея проєкту; прочитай її, постав питання, якщо щось неясно, і створи потрібні стартові артефакти." Після bootstrap довготривале значення повинно жити в `modules.md`, модульних інструкціях, сторінках концепції модуля, планах і нотатках сесії.
 
-Кореневий `session_state.md` повинен залишатися компактним. Його завдання — сказати, який модуль був активний найостанніше, і індексувати нещодавню роботу на рівні модуля, а не зберігати кожну деталь. Хороший запис називає модуль, довготривалі сторінки чи артефакти, яких торкнулася робота, виконану верифікацію та наступну корисну дію. Довготривалі факти повинні переходити в модульне чи спільне знання, а `session_state.md` посилатиметься на них.
+Кореневий `session_state.md` повинен залишатися компактним. Його завдання — сказати, який модуль був активний найостанніше, а не зберігати кожну деталь. Після завдання в одному модулі запис — це лише його заголовок (`## <date> - <Module>: <summary>`) і рядок `Last active module`: модульний `session_state.md` уже містить деталі, а друга, переказана копія в кореневому журналі оплачується на кожному старті. Більше рядків отримує лише робота між модулями або над самим робочим простором: довготривалі сторінки чи артефакти, яких торкнулася робота, виконана верифікація та наступна корисна дія. Довготривалі факти повинні переходити в модульне чи спільне знання, а `session_state.md` посилатиметься на них.
+
+Файли, які кожне завдання читає на старті (кореневий і модульний `AGENTS.md`, `known_issues.md`, `modules.md`, останні записи сесій, модульні `INDEX.md` і `known-issues.md`), мають бюджет токенів і граматику рядків, які перевіряє інструмент цілісності; розділ 13 описує цей контракт і його виправлення.
 
 Потім додайте специфічні для проєкту правила в тому самому файлі, чітко позначені:
 
@@ -168,15 +176,13 @@ Methodology/
 # <Module> Module Rules
 
 - Read `../AGENTS.md` first.
-- Read `../known_issues.md` before non-trivial work.
-- Read `../modules.md` to resolve module paths.
+- Read `<module-wiki-root>/known-issues.md` before non-trivial work.
 - Module: <Module>.
 - Module wiki lives in `<module-wiki-root>/`.
 - Supporting docs, specs, and plans live in `<module>/docs/`.
-- Work on one task or section at a time.
-- Update `session_state.md` after every non-conversational module task.
-- Preserve project encoding and verification rules.
 ```
+
+Модульний файл не повторює кореневих правил (читання `known_issues.md` і `modules.md`, оновлення стану сесії, кодування): кореневий `AGENTS.md` завжди читається першим, тож копія додає токени на кожному старті й розходиться з оригіналом. Перевірка цілісності повідомляє про такі копії та видаляє точні.
 
 Потім додайте специфічні для модуля правила:
 
@@ -225,7 +231,7 @@ Methodology/
 - картки терміна глосарія;
 - документа дизайну;
 - плану реалізації;
-- запису стану сесії;
+- запису стану сесії: шаблон модульного запису і шаблон кореневого запису (заголовок і `Last active module`);
 - міжмодульного запису стану сесії, що залишається в модулі-власнику, коли його змінює інший модуль.
 
 Шаблони wiki та контрактів повинні відокремлювати статус сторінки від впевненості твердження. `status` каже, чи сторінка достатньо повна для використання. `confidence` каже, наскільки конкретний факт підтверджений: `confirmed`, `inferred`, `runtime-unverified` чи `blocked-by-access`. `confirmed` може нести свій рівень свідчень, `schema-confirmed` чи `runtime-confirmed`; сторінка таблиці, згенерована з експорту, починає з `schema-confirmed`, а рядок `confidence:` у шаблоні перелічує всі шість значень, щоб агент ніколи не «виправляв» коректну мітку.
@@ -356,6 +362,7 @@ Methodology/
 - Копіювання стартового workspace без заміни заповнювачів і специфічних для проєкту прикладів.
 - Розгляд зібраного виходу як редагованого джерела.
 - Дозвіл `session_state.md` стати прихованою wiki замість нотатки перезапуску та індексу активності.
+- Дозвіл файлам постійного читання рости, доки кожен старт не стане дорогим: повний опис інциденту в `known_issues.md`, правила в модульному `INDEX.md`, кореневі правила, скопійовані в модульні файли. Засіб детермінований: перевірки бюджету і граматики та виправлення `kb budget plan` / `kb budget apply` з розділу 13.
 - Розгляд історії Git, логів збірки чи виводу тестів як заміни стану сесії.
 - Неувімкнення сильнішої верифікації, коли Git, компілятор/збірка, тести чи доступ до runtime доступні.
 - Пропуск етапу інвентаризації модуля при делегуванні збірки агенту, або перехід агента одразу від сирого прийому до вибіркової курації — це стабільно призводить до недозбору матеріалу, потрібного сторінкам модуля для підтримки реальної робочої задачі.
